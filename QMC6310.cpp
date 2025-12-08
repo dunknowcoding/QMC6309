@@ -1,28 +1,28 @@
-#include "QMC6310.h"
+#include "QMC6309.h"
 
-bool QMC6310::begin() {
+bool QMC6309::begin() {
   Wire.begin();
-  Wire.beginTransmission(QMC6310_ADDRESS);
-  Wire.write(QMC6310_CONTROL_1);
-  Wire.write(0x1D); // Set mode to continuous, ODR to 200Hz, OSR to 512
+  Wire.beginTransmission(QMC6309_ADDRESS);
+  Wire.write(QMC6309_CONTROL_1);
+  Wire.write(0x63); // Set mode to continuous, OSR1=8, OSR2=8
   return (Wire.endTransmission() == 0); // Return true if transmission was successful
 }
 
-bool QMC6310::readData(int16_t &x, int16_t &y, int16_t &z) {
+bool QMC6309::readData(int16_t &x, int16_t &y, int16_t &z) {
   // Check if data is ready
-  Wire.beginTransmission(QMC6310_ADDRESS);
-  Wire.write(QMC6310_STATUS);
-  if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6310_ADDRESS, 1) != 1) {
+  Wire.beginTransmission(QMC6309_ADDRESS);
+  Wire.write(QMC6309_STATUS);
+  if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6309_ADDRESS, 1) != 1) {
     return false; // I2C transmission error
   }
-  if ((Wire.read() & QMC6310_STATUS_DRDY) == 0) {
+  if ((Wire.read() & QMC6309_STATUS_DRDY) == 0) {
     return false; // Data not ready
   }
 
   // Read data
-  Wire.beginTransmission(QMC6310_ADDRESS);
-  Wire.write(QMC6310_X_LSB);
-  if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6310_ADDRESS, 6) != 6) {
+  Wire.beginTransmission(QMC6309_ADDRESS);
+  Wire.write(QMC6309_X_LSB);
+  if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6309_ADDRESS, 6) != 6) {
     return false; // I2C transmission error
   }
   x = Wire.read() | Wire.read() << 8;
