@@ -3,8 +3,14 @@
 bool QMC6309::begin() {
   Wire.begin();
   Wire.beginTransmission(QMC6309_ADDRESS);
+  Wire.write(uint8_t(0x00));
+  if (Wire.endTransmission(false) != 0 ||
+      Wire.requestFrom(QMC6309_ADDRESS, 1) != 1 || Wire.read() != 0x90) {
+    return false;
+  }
+  Wire.beginTransmission(QMC6309_ADDRESS);
   Wire.write(QMC6309_CONTROL_1);
-  Wire.write(0x63); // Set mode to continuous, OSR1=8, OSR2=8
+  Wire.write(0x21); // MODE=01 (normal), same setting as NiusIMU
   return (Wire.endTransmission() == 0); // Return true if transmission was successful
 }
 
@@ -15,7 +21,8 @@ bool QMC6309::readData(int16_t &x, int16_t &y, int16_t &z) {
   if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6309_ADDRESS, 1) != 1) {
     return false; // I2C transmission error
   }
-  if ((Wire.read() & QMC6309_STATUS_DRDY) == 0) {
+  const int status = Wire.read();
+  if (status < 0 || (status & QMC6309_STATUS_DRDY) == 0 || (status & QMC6309_STATUS_OVFL)) {
     return false; // Data not ready
   }
 
@@ -25,14 +32,15 @@ bool QMC6309::readData(int16_t &x, int16_t &y, int16_t &z) {
   if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6309_ADDRESS, 6) != 6) {
     return false; // I2C transmission error
   }
-  x = Wire.read() | Wire.read() << 8;
-  y = Wire.read() | Wire.read() << 8;
-  z = Wire.read() | Wire.read() << 8;
-
-  // Check if data is within expected range
-  if (x < -32768 || x > 32767 || y < -32768 || y > 32767 || z < -32768 || z > 32767) {
-    return false; // Data out of range
+  int16_t axes[3];
+  for (int axis = 0; axis < 3; ++axis) {
+    const int lo = Wire.read();
+    const int hi = Wire.read();
+    if (lo < 0 || hi < 0) return false;
+    axes[axis] = static_cast<int16_t>((uint16_t(hi) << 8) | uint16_t(lo));
   }
-
-  return true; // Data read successfully
+  x = axes[0];
+  y = axes[1];
+  z = axes[2];
+  return true;
 }
