@@ -3,22 +3,21 @@
 bool QMC6309::begin() {
   Wire.begin();
   Wire.beginTransmission(QMC6309_ADDRESS);
-  Wire.write(uint8_t(0x00));
-  if (Wire.endTransmission(false) != 0 ||
+  if (Wire.write(uint8_t(0x00)) != 1 || Wire.endTransmission(false) != 0 ||
       Wire.requestFrom(QMC6309_ADDRESS, 1) != 1 || Wire.read() != 0x90) {
     return false;
   }
   Wire.beginTransmission(QMC6309_ADDRESS);
-  Wire.write(QMC6309_CONTROL_1);
-  Wire.write(0x21); // MODE=01 (normal), same setting as NiusIMU
-  return (Wire.endTransmission() == 0); // Return true if transmission was successful
+  // QST 13-52-22 Rev C, table 15. MODE=01 selects normal mode.
+  return Wire.write(QMC6309_CONTROL_1) == 1 && Wire.write(0x21) == 1 &&
+         Wire.endTransmission() == 0;
 }
 
 bool QMC6309::readData(int16_t &x, int16_t &y, int16_t &z) {
   // Check if data is ready
   Wire.beginTransmission(QMC6309_ADDRESS);
-  Wire.write(QMC6309_STATUS);
-  if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6309_ADDRESS, 1) != 1) {
+  if (Wire.write(QMC6309_STATUS) != 1 || Wire.endTransmission() != 0 ||
+      Wire.requestFrom(QMC6309_ADDRESS, 1) != 1) {
     return false; // I2C transmission error
   }
   const int status = Wire.read();
@@ -28,8 +27,8 @@ bool QMC6309::readData(int16_t &x, int16_t &y, int16_t &z) {
 
   // Read data
   Wire.beginTransmission(QMC6309_ADDRESS);
-  Wire.write(QMC6309_X_LSB);
-  if (Wire.endTransmission() != 0 || Wire.requestFrom(QMC6309_ADDRESS, 6) != 6) {
+  if (Wire.write(QMC6309_X_LSB) != 1 || Wire.endTransmission() != 0 ||
+      Wire.requestFrom(QMC6309_ADDRESS, 6) != 6) {
     return false; // I2C transmission error
   }
   int16_t axes[3];
